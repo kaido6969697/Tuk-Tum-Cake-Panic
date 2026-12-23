@@ -1,5 +1,8 @@
 name: Build Android APK
 
+permissions:
+  contents: write
+
 # Builds a debug APK of the web game (Capacitor) on a GitHub runner,
 # which has the Android SDK. The APK is uploaded as a workflow artifact.
 
