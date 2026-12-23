@@ -1,0 +1,56 @@
+name: Build Android APK
+
+# Builds a debug APK of the web game (Capacitor) on a GitHub runner,
+# which has the Android SDK. The APK is uploaded as a workflow artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/3910111b-tuk-tum-cake-panic
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK packages (platform 35)
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build web app and sync into Android project
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tuk-tuk-cake-panic-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
