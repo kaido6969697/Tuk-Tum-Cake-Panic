@@ -46,7 +46,26 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
+          test "${PIPESTATUS[0]}" = "0"
+
+      # Publish the APK (and the gradle log, for debugging) to the
+      # `apk-build` branch via git, so it can be fetched without
+      # needing artifact-storage access.
+      - name: Publish APK + log to apk-build branch
+        if: always()
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/Tuk-Tuk-Cake-Panic.apk 2>/dev/null || true
+          cp gradle-build.log dist-apk/gradle-build.log 2>/dev/null || true
+          if [ -n "$(ls -A dist-apk 2>/dev/null)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B apk-build
+            git add -f dist-apk
+            git commit -m "APK build output (run ${{ github.run_id }})" || true
+            git push -f origin apk-build
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
